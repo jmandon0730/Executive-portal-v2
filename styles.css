@@ -232,3 +232,15 @@ body:not(.r-home) .appbar [data-act=notify]{display:none}
 .tile .lab{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#41545d}
 .tile .num{font-size:17px;font-weight:800;letter-spacing:-.02em;margin-top:auto;padding-top:3px;white-space:nowrap}
 @media (min-width:1024px){.tile{display:grid!important;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center;padding:12px 14px}.tile .tic{grid-row:1/3;width:40px;height:40px;margin:0}.tile .num{font-size:20px}}
+
+/* v1.3 */
+body.role-exec [data-route=account]{display:none!important}
+body.role-exec .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.kpi[data-def],.tile[data-def]{cursor:pointer}
+.kpi[data-def]:active,.tile[data-def]:active{transform:scale(.985)}
+.kl .kinfo{width:13px;height:13px;margin-left:4px;vertical-align:-2px;color:#8a9aa1;stroke-width:2.2}
+.defp{font-size:15px;line-height:1.5;margin:0 0 14px}
+.defn{background:#f4f7f8;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#41545d}.defn p{margin:4px 0}
+.note{font-size:12px;color:var(--mute);margin:10px 2px 0;line-height:1.4}
+.foot{flex-direction:column;gap:8px}
+button.syn{border:0;cursor:pointer;font-family:inherit}
