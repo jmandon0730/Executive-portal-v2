@@ -1,7 +1,7 @@
 /* Executive Portal – application script (enhances the static shell). */
 (function () {
 'use strict';
-var VERSION = '1.3.0';
+var VERSION = '1.3.1';
 var NM = 'NM';
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
