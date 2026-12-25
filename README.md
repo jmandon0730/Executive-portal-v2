@@ -1,4 +1,4 @@
-# Executive Portal – synthetic public test build (v1.1.0)
+# Executive Portal – synthetic public test build (v1.2.0)
 
 Progressive Web App prototype with six screens: Home, Business Performance, Cash Position,
 Retained Earnings & Dividends, Financial Position, and My Corporate Shareholder Account.
@@ -29,7 +29,7 @@ icons/                app icons (192, 512, maskable, Apple touch, favicon, heade
 
 ## Publishing an update
 Change the version in **two places** so phones pick up the new build:
-- `index.html`: `styles.css?v=1.1.0` and `app.js?v=1.1.0`
-- `service-worker.js`: `const VERSION = '1.1.0'`
+- `index.html`: `styles.css?v=1.2.0` and `app.js?v=1.2.0`
+- `service-worker.js`: `const VERSION = '1.2.0'`
 
 Data-only changes (`data.json`) are fetched network-first and do not need a version bump.

@@ -52,7 +52,7 @@ body:not(.r-home) .appbar [data-act=notify]{display:none}
 .kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--kc,var(--accent))}
 .kpi .kl{font-size:11.5px;font-weight:700;color:#41545d;line-height:1.25;min-height:15px}
 .kpi .kv{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-top:5px;white-space:nowrap;line-height:1.15}
-.kpi .kd{font-size:11.5px;font-weight:650;margin-top:4px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .kd{font-size:11.5px;font-weight:650;margin-top:4px;color:var(--mute);line-height:1.3}
 .kd.up{color:var(--green)}.kd.dn{color:var(--red)}
 .kd.owe-from{color:#9a5a00}
 .kbadge{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:6px;min-width:0}.kbadge .kd{margin-top:0}
@@ -61,7 +61,7 @@ body:not(.r-home) .appbar [data-act=notify]{display:none}
 .kpi.wide .kv{font-size:26px}
 .fit{display:block;overflow:hidden}
 /* filters */
-.filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:var(--gap)}
+.filters{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:10px;margin-bottom:var(--gap)}
 .pill{position:relative;display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 34px 8px 12px;min-height:54px;box-shadow:var(--sh);min-width:0;cursor:pointer}
 .pill .pk{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .pill .pv{font-size:15px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -223,3 +223,12 @@ body:not(.r-home) .appbar [data-act=notify]{display:none}
  #print th,#print td{border-bottom:1px solid #ccc;padding:2mm 1mm;text-align:left}
  #print td.n,#print th.n{text-align:right}
 }
+
+/* v1.2 home tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.tile{border-radius:14px;padding:10px;min-width:0;display:flex;flex-direction:column}
+.tile .tic{width:32px;height:32px;border-radius:10px;color:#fff;display:grid;place-items:center;margin-bottom:8px}
+.tile .tic .ic{width:18px;height:18px}
+.tile .lab{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#41545d}
+.tile .num{font-size:17px;font-weight:800;letter-spacing:-.02em;margin-top:auto;padding-top:3px;white-space:nowrap}
+@media (min-width:1024px){.tile{display:grid!important;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center;padding:12px 14px}.tile .tic{grid-row:1/3;width:40px;height:40px;margin:0}.tile .num{font-size:20px}}

@@ -1,5 +1,5 @@
 /* Executive Portal service worker. Bump VERSION on every deployment. */
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const CACHE = 'executive-portal-' + VERSION;
 const ASSETS = ['./', './index.html', './styles.css?v=' + VERSION, './app.js?v=' + VERSION, './data.json', './manifest.json',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/favicon-32.png', './icons/mark-96.png'];

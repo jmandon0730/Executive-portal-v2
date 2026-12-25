@@ -1,7 +1,7 @@
 /* Executive Portal – application script (enhances the static shell). */
 (function () {
 'use strict';
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var NM = 'NM';
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -133,7 +133,7 @@ function barChart(W, o) {
   var yrs = years(), n = yrs.length, H = o.h || 220, pl = 44, pr = 10, pt = 22, pb = 30;
   var all = []; o.series.forEach(function (s) { s.vals.forEach(function (v) { if (isNum(v)) all.push(v); }); });
   if (!all.length) return null;
-  var sc = nice(Math.min(0, Math.min.apply(null, all)), Math.max(0, Math.max.apply(null, all)) * 1.08, 4);
+  var lo0 = Math.min(0, Math.min.apply(null, all)), hi0 = Math.max(0, Math.max.apply(null, all)); var sc = nice(lo0 < 0 ? lo0 - (hi0 - lo0) * .12 : 0, hi0 * 1.08, 4);
   var iw = W - pl - pr, ih = H - pt - pb, slot = iw / n, ns = o.series.length;
   var bw = Math.min(ns === 1 ? 34 : 20, (slot * 0.72) / ns);
   var Y = function (v) { return pt + ih - (v - sc.lo) / (sc.hi - sc.lo) * ih; }, X = function (i) { return pl + slot * (i + 0.5); };
@@ -207,21 +207,30 @@ function comboChart(W, o) {
   return g + '</svg>';
 }
 /* horizontal waterfall – designed for narrow screens */
-function hWaterfall(W, o) {
+function shortAmt(v) { if (!isNum(v)) return na(v); var a = Math.abs(v) * 1000, o = a === 0 ? '0' : a >= 1e9 ? (a / 1e9).toFixed(1) + 'bn' : a >= 1e6 ? (a / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'm' : Math.round(a / 1e3) + 'k'; return (v < 0 ? '\u2212' : '') + o; }
+function hWaterfall(W, o) { /* upright column waterfall (name kept for call sites) */
   var items = o.items; if (items.some(function (it) { return !isNum(it.v); })) return null;
-  var lw = Math.min(150, Math.max(104, W * .34)), vw = Math.min(96, Math.max(74, W * .22)), bx = lw + 6, bwid = W - lw - vw - 14, rh = 34, H = items.length * rh + 6;
-  var run = 0, bars = items.map(function (it) { var a, b; if (it.k === 't') { a = 0; b = it.v; run = it.v; } else { a = run; b = run + it.v; run = b; } return { it: it, lo: Math.min(a, b), hi: Math.max(a, b) }; });
-  var mn = Math.min(0, Math.min.apply(null, bars.map(function (b) { return b.lo; }))), mx = Math.max.apply(null, bars.map(function (b) { return b.hi; }));
+  var n = items.length, pl = 6, pr = 6, pt = 22, pb = 36, H = o.h || 250, iw = W - pl - pr, slot = iw / n, bw = Math.min(54, slot * .66);
+  var run = 0, bars = items.map(function (it) { var a, b; if (it.k === 't') { a = 0; b = it.v; run = it.v; } else { a = run; b = run + it.v; run = b; } return { it: it, lo: Math.min(a, b), hi: Math.max(a, b), end: b }; });
+  var mn = Math.min(0, Math.min.apply(null, bars.map(function (b) { return b.lo; }))), mx = Math.max(0, Math.max.apply(null, bars.map(function (b) { return b.hi; })));
   if (mx <= mn) mx = mn + 1;
-  var Xs = function (v) { return bx + (v - mn) / (mx - mn) * bwid; };
-  var g = svgOpen(W, H, o.aria || 'waterfall') + '<line x1="' + Xs(0).toFixed(1) + '" x2="' + Xs(0).toFixed(1) + '" y1="0" y2="' + H + '" stroke="#c9d4d8"/>';
+  var negPad = mn < 0 ? 16 : 0, ih = H - pt - pb - negPad;
+  var Y = function (v) { return pt + (mx - v) / (mx - mn) * ih; }, X = function (i) { return pl + slot * (i + .5); };
+  var short = o.short || o.fmt;
+  var words = 1; items.forEach(function (it) { (it.ln || it.l.split(' ')).forEach(function (w) { words = Math.max(words, w.length); }); });
+  var fs = Math.max(8.4, Math.min(11, (slot - 3) / (words * .56))), vfs = Math.max(8.4, Math.min(11, (slot - 2) / (6 * .58)));
+  var g = svgOpen(W, H, o.aria || 'waterfall') + '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '" stroke="#9fb0b7"/>';
   bars.forEach(function (b, i) {
-    var y = i * rh + 6, it = b.it, col = it.k === 't' ? (it.c || C.navy) : it.k === 's' ? C.blue : (it.v >= 0 ? C.green : C.red);
-    g += txt(0, y + 17, it.l, { anc: 'start', fs: 12, fw: it.k === 'd' ? 500 : 700, fill: '#24363f' });
-    g += '<rect x="' + Xs(b.lo).toFixed(1) + '" y="' + (y + 4) + '" width="' + Math.max(2, Xs(b.hi) - Xs(b.lo)).toFixed(1) + '" height="' + (rh - 12) + '" rx="4" fill="' + col + '"/>';
-    if (i < bars.length - 1) { var nx = Xs(it.k === 'd' ? (it.v >= 0 ? b.hi : b.lo) : b.hi); g += '<line x1="' + nx.toFixed(1) + '" x2="' + nx.toFixed(1) + '" y1="' + (y + rh - 8) + '" y2="' + (y + rh + 4) + '" stroke="#9fb0b7" stroke-dasharray="2 2"/>'; }
-    g += txt(W - 2, y + 17, (it.k === 'd' && it.v > 0 ? '+' : '') + o.fmt(it.v), { anc: 'end', fs: 12, fw: 700, fill: it.k === 'd' ? (it.v >= 0 ? C.green : C.red) : '#10232f' });
-    g += hit(0, y, W, rh, it.l + ': ' + o.fmt(it.v));
+    var it = b.it, x = X(i), col = it.k === 't' ? (it.c || C.navy) : (it.v >= 0 ? C.green : C.red);
+    var y1 = Y(b.hi), y0 = Y(b.lo), h = Math.max(2, y0 - y1);
+    g += '<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + y1.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3" fill="' + col + '"/>';
+    if (i < n - 1) { var ly = Y(b.end); g += '<line x1="' + (x + bw / 2).toFixed(1) + '" x2="' + (X(i + 1) - bw / 2).toFixed(1) + '" y1="' + ly.toFixed(1) + '" y2="' + ly.toFixed(1) + '" stroke="#9fb0b7" stroke-dasharray="2 2"/>'; }
+    var below = it.k === 't' ? it.v < 0 : false, lbl = (it.k === 'd' && it.v > 0 ? '+' : '') + short(it.v);
+    g += txt(x, below ? y0 + vfs + 3 : y1 - 5, lbl, { fs: vfs, fw: 700, fill: it.k === 'd' ? (it.v >= 0 ? C.green : C.red) : '#10232f' });
+    var lines = it.ln || (function (l) { var p = l.split(' '); if (p.length < 2) return [l]; var best = 1, bd = 1e9; for (var k = 1; k < p.length; k++) { var d = Math.abs(p.slice(0, k).join(' ').length - p.slice(k).join(' ').length); if (d < bd) { bd = d; best = k; } } return [p.slice(0, best).join(' '), p.slice(best).join(' ')]; })(it.l);
+    if (lines.length === 2 && (lines[0] + ' ' + lines[1]).length * fs * .56 < slot - 4) lines = [lines[0] + ' ' + lines[1]];
+    lines.forEach(function (ln, j) { g += txt(x, H - pb + 14 + j * (fs + 2), ln, { fs: fs, fw: it.k === 't' ? 700 : 600, fill: '#33464f' }); });
+    g += hit(x - slot / 2, 0, slot, H, it.l + ': ' + (it.k === 'd' && it.v > 0 ? '+' : '') + o.fmt(it.v));
   });
   return g + '</svg>';
 }
@@ -261,8 +270,8 @@ function pill(key, label, value, opts) {
   return '<label class="pill"><div class="pk">' + esc(label) + '</div><div class="pv">' + esc(value) + '</div>' + icon('down') +
     '<select data-f="' + key + '" aria-label="' + esc(label) + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[2] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>';
 }
-var ENT_ALL = ['GRP', 'UAE', 'EGY', 'UK', 'IHL'];
-function entLabel(id, reView) { return id === 'GRP' ? (reView ? 'Group & IHL' : 'Group') : ent(id).name; }
+var ENT_ALL = ['GRP', 'BUA', 'BUB', 'BUC', 'HOLD'];
+function entLabel(id, reView) { return id === 'GRP' ? (reView ? 'Group & ' + ent('HOLD').name : 'Group') : ent(id).name; }
 function entityPill(label, reView) { return pill('ent', label || 'Entity', entLabel(S.ent, reView), ENT_ALL.map(function (id) { return [id, entLabel(id, reView), id === S.ent]; })); }
 function yearPill(label) { return pill('year', label || 'Period', fy(S.year), years().slice().reverse().map(function (y) { return [String(y), fy(y), y === S.year]; })); }
 function card(title, subt, unit, body, cls) { return '<section class="card ' + (cls || '') + '"><div class="ch"><div style="min-width:0"><div class="ct">' + esc(title) + '</div>' + (subt ? '<div class="cs">' + esc(subt) + '</div>' : '') + '</div>' + (unit ? '<span class="unit">' + esc(unit) + '</span>' : '') + '</div>' + body + '</section>'; }
@@ -271,6 +280,7 @@ function legend(items) { return '<div class="legend">' + items.map(function (it)
 function kpi(label, value, d, color, cls) {
   return '<div class="kpi ' + (cls || '') + '" style="--kc:' + color + '"><div class="kl">' + esc(label) + '</div><div class="kv fit">' + esc(value) + '</div><div class="kd ' + (d && d.c || '') + '">' + esc(d ? d.t : '\u00a0') + '</div></div>';
 }
+function tile(ic, label, value, color, bg) { return '<div class="tile" style="background:' + bg + '"><span class="tic" style="background:' + color + '">' + icon(ic) + '</span><div class="lab">' + esc(label) + '</div><div class="num fit">' + esc(value) + '</div></div>'; }
 function prevK(e, y) { return F(e, y - 1) ? K(e, y - 1) : null; }
 function kd(e, f, kind) { var k = K(e, S.year), p = prevK(e, S.year); S._e = e; S._cur = ccy(e); return delta(k[f], p ? p[f] : null, kind, S.year); }
 function moneyFmts(cur, vals) {
@@ -285,9 +295,6 @@ V.home = function () {
   var hi = h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening';
   var chip = function (f) { S._e = e; S._cur = cur; var d = delta(k[f], p ? p[f] : null, 'money', y); if (!d.c) return '<span class="chip na">' + esc(d.t) + '</span>'; return '<span class="chip ' + d.c + '">' + icon(d.c === 'up' ? 'up' : 'down') + esc(d.t.replace(/^[\u25b2\u25bc] /, '')) + '</span>'; };
   var rev = series(e, 'rev'), np = series(e, 'np'), mf = moneyFmts(cur, rev.concat(np));
-  var dest = [['performance', 'Business Performance', 'Revenue, profit and margins', C.blue], ['cash', 'Cash Position', 'Cash balances and cash flows', C.green],
-    ['dividends', 'Retained Earnings & Dividends', 'Reserves and distributions', C.orange], ['financials', 'Financial Position', 'Capital structure and working capital', C.purple],
-    ['account', 'My Corporate Shareholder Account', 'Balance and transactions', C.navy]];
   var main = isNum(rev.filter(isNum)[0]) ?
     chart('homeTrend', function (W) { return comboChart(W, { bar: { name: 'Revenue', color: C.blue, vals: rev }, lines: [{ name: 'Net profit', color: C.purple, vals: np }], fmtAxisL: mf.axis, fmtAxisR: mf.axis, fmtValL: mf.val, fmtTip: mf.tip, aria: 'Revenue and net profit FY2021 to FY2025' }); }) + legend([{ n: 'Revenue (left axis)', c: C.blue }, { n: 'Net profit (right axis)', c: C.purple, line: true }])
     : chart('homeTrend', function (W) { return barChart(W, { series: [{ name: 'Net profit', color: C.purple, vals: np }], fmtAxis: mf.axis, fmtVal: mf.val, fmtTip: mf.tip }); });
@@ -298,11 +305,8 @@ V.home = function () {
     '<section class="card hl"><div class="ch"><div class="ct" style="text-transform:uppercase;letter-spacing:.06em;font-size:12.5px">Key Highlights \u00b7 ' + esc(entLabel(e)) + '</div><span class="unit" style="background:#e8f0ff;color:#1e5ccf">Currency: ' + cur + '</span></div>' +
     '<div class="hk"><div class="big"><div class="lab">Revenue</div><div class="num fit">' + money(k.rev, cur) + '</div>' + chip('rev') + '</div>' +
     '<div class="big"><div class="lab">Net profit</div><div class="num fit">' + money(k.np, cur) + '</div>' + chip('np') + '</div></div>' +
-    '<div class="hrow"><div class="cashbox"><div class="ico">' + icon('cash') + '</div><div class="mini" style="min-width:0"><div class="lab">Total cash</div><div class="num fit">' + money(k.cash, cur) + '</div></div></div>' +
-    '<div class="mini"><div class="lab">Total equity</div><div class="num fit">' + money(k.te, cur) + '</div></div>' +
-    '<div class="mini"><div class="lab">Net margin</div><div class="num fit">' + pct(k.npm) + '</div></div></div></section>' +
-    '<div class="homegrid" style="margin-top:var(--gap)">' + card('Revenue and Net Profit', 'Historical trend FY2021\u2013FY2025', mf.label, main) +
-    '<nav class="menu" aria-label="Reports">' + dest.map(function (d) { return '<a class="mi" href="#' + d[0] + '"><span class="mic" style="background:' + d[3] + '1a;color:' + d[3] + '">' + icon(d[0]) + '</span><span class="mt"><b>' + esc(d[1]) + '</b><span>' + esc(d[2]) + '</span></span>' + icon('chevron', 'chev') + '</a>'; }).join('') + '</nav></div>' +
+    '<div class="tiles">' + tile('cash', 'Total cash', money(k.cash, cur), C.green, '#e3f5ee') + tile('layers', 'Total equity', money(k.te, cur), C.purple, '#efeaff') + tile('performance', 'Net margin', pct(k.npm), C.blue, '#e8f0ff') + '</div></section>' +
+    '<div style="margin-top:var(--gap)">' + card('Revenue and Net Profit', 'Historical trend FY2021\u2013FY2025', mf.label, main) + '</div>' +
     '<div class="foot"><span>Last refreshed ' + esc(ts(S.d.meta.refreshedAt)) + '</span><span class="syn">Synthetic test data</span></div>';
 };
 V.performance = function () {
@@ -315,9 +319,9 @@ V.performance = function () {
   var gpm = series(e, 'gpm'), npm = series(e, 'npm');
   var margins = chart('pMargin', function (W) { return lineChart(W, { series: [{ name: 'Gross profit margin', color: C.teal, vals: gpm }, { name: 'Net profit margin', color: C.purple, vals: npm }], fmtAxis: function (v) { return (v * 100).toFixed(0) + '%'; }, fmtTip: function (v) { return pct(v); }, aria: 'Margin trends' }); }) + legend([{ n: 'Gross profit margin', c: C.teal, line: true }, { n: 'Net profit margin', c: C.purple, line: true }]);
   var wf = chart('pWf', function (W) {
-    return hWaterfall(W, { fmt: function (v) { return money(v, cur); }, aria: 'Profitability waterfall', items: [
+    return hWaterfall(W, { fmt: function (v) { return money(v, cur); }, short: shortAmt, aria: 'Profitability waterfall', items: [
       { l: 'Revenue', v: c.revenue, k: 't', c: C.blue }, { l: 'Direct costs', v: c.directCosts, k: 'd' }, { l: 'Gross profit', v: c.grossProfit, k: 't', c: C.teal },
-      { l: 'Admin & general', v: c.adminExpenses, k: 'd' }, { l: 'Other income', v: c.otherIncome, k: 'd' }, { l: 'Net finance', v: c.financeNet, k: 'd' }, { l: 'Income tax', v: c.tax, k: 'd' }, { l: 'Net profit', v: c.pat, k: 't', c: C.purple }] });
+      { l: 'Admin & general', ln: ['Admin &', 'general'], v: c.adminExpenses, k: 'd' }, { l: 'Other income', v: c.otherIncome, k: 'd' }, { l: 'Net finance', v: c.financeNet, k: 'd' }, { l: 'Income tax', v: c.tax, k: 'd' }, { l: 'Net profit', v: c.pat, k: 't', c: C.purple }] });
   });
   return '<div class="filters">' + entityPill() + yearPill() + '</div>' +
     '<div class="kpis">' + kpi('Revenue', money(k.rev, cur), kd(e, 'rev', 'money'), C.blue, 'wide') + kpi('Gross profit', money(k.gp, cur), kd(e, 'gp', 'money'), C.teal) + kpi('Net profit', money(k.np, cur), kd(e, 'np', 'money'), C.purple) +
@@ -331,7 +335,7 @@ V.cash = function () {
   var op = series(e, 'op'), iv = series(e, 'inv'), fn = series(e, 'fin'), mf2 = moneyFmts(cur, op.concat(iv, fn));
   var comp, compSub;
   if (e === 'GRP') {
-    var parts = S.d.groupCashByUnit[String(y)], cols = { UAE: C.blue, EGY: C.gold, UK: C.red, OTH: C.grey };
+    var parts = S.d.groupCashByUnit[String(y)], cols = { BUA: C.blue, BUB: C.gold, BUC: C.red, OTH: C.grey };
     var segs = parts.map(function (p) { return { n: S.d.unitNames[p.id], v: p.v, c: cols[p.id], t: money(p.v, 'GBP') + ' (' + Math.round(p.v / k.cash * 100) + '%)' }; });
     compSub = 'By business unit \u00b7 ' + fy(y);
     comp = '<div class="donutwrap">' + chart('cDon', function () { return donut(150, segs, money(k.cash, cur), 'Total cash'); }) + '<div class="dl">' + segs.map(function (s) { return '<div class="dli"><i style="background:' + s.c + '"></i><b>' + esc(s.n) + '</b><span>' + esc(s.t) + '</span></div>'; }).join('') + '</div></div>';
@@ -352,28 +356,28 @@ function reSection(e, title, withFlow) {
   var y = S.year, k = K(e, y), cur = ccy(e), re = series(e, 're'), dv = series(e, 'div'), mf = moneyFmts(cur, re), mfd = moneyFmts(cur, dv);
   var ks = kpi('Closing retained earnings', money(k.re, cur), kd(e, 're', 'money'), C.orange, 'wide') + kpi('Annual RE movement', money(k.reMove, cur), { t: 'Opening to closing', c: '' }, C.orange) + kpi('Annual profit', money(k.profit, cur), { t: 'Attributable to owners', c: '' }, C.purple) +
     kpi('Dividends declared', money(k.div, cur), kd(e, 'div', 'money'), C.orange) + kpi('Cumulative dividends', money(k.cumDiv, cur), { t: 'Since FY2021', c: '' }, C.orange) + kpi('Dividend payout ratio', pct(k.payout), { t: 'Dividends \u00f7 annual profit', c: '' }, C.purple);
-  if (e === 'IHL') ks += kpi('Dividend income', money(k.divInc, cur), kd(e, 'divInc', 'money'), C.green);
+  if (e === 'HOLD') ks += kpi('Dividend income', money(k.divInc, cur), kd(e, 'divInc', 'money'), C.green);
   var c = F(e, y);
-  var out = '<div class="sec" style="color:' + C.orange + '">' + esc(title) + '</div><div class="kpis ' + (e === 'IHL' ? 'k4' : 'k6') + '">' + ks + '</div><div class="dg">' +
+  var out = '<div class="sec" style="color:' + C.orange + '">' + esc(title) + '</div><div class="kpis ' + (e === 'HOLD' ? 'k4' : 'k6') + '">' + ks + '</div><div class="dg">' +
     card('Retained Earnings Trend', 'Closing balance \u00b7 FY2021\u2013FY2025', mf.label, chart('reT' + e, function (W) { return barChart(W, { series: [{ name: 'Retained earnings', color: C.orange, vals: re }], fmtAxis: mf.axis, fmtVal: mf.val, fmtTip: mf.tip, hl: true }); })) +
-    card('Retained Earnings Reconciliation', fy(y) + ' \u00b7 opening to closing', cur === 'GBP' ? '£' : cur, chart('reW' + e, function (W) { return hWaterfall(W, { fmt: function (v) { return money(v, cur); }, items: [
-      { l: 'Opening RE', v: c.openingRE, k: 't', c: '#8fa3ab' }, { l: 'Annual profit', v: c.patOwners, k: 'd' }, { l: 'Dividends', v: -c.dividendsDeclared, k: 'd' }, { l: 'Reserves & other', v: add(c.reserveTransfer, c.otherREMovements), k: 'd' }, { l: 'Closing RE', v: c.closingRE, k: 't', c: C.orange }] }); })) +
+    card('Retained Earnings Reconciliation', fy(y) + ' \u00b7 opening to closing', cur === 'GBP' ? '£' : cur, chart('reW' + e, function (W) { return hWaterfall(W, { fmt: function (v) { return money(v, cur); }, short: shortAmt, aria: 'Retained earnings reconciliation', items: [
+      { l: 'Opening RE', v: c.openingRE, k: 't', c: '#8fa3ab' }, { l: 'Annual profit', v: c.patOwners, k: 'd' }, { l: 'Dividends', v: -c.dividendsDeclared, k: 'd' }, { l: 'Reserves & other', ln: ['Reserves', '& other'], v: add(c.reserveTransfer, c.otherREMovements), k: 'd' }, { l: 'Closing RE', v: c.closingRE, k: 't', c: C.orange }] }); })) +
     card('Annual Dividends Declared', 'FY2021\u2013FY2025', mfd.label, chart('reD' + e, function (W) { return barChart(W, { series: [{ name: 'Dividends declared', color: '#f2a54a', vals: dv }], fmtAxis: mfd.axis, fmtVal: mfd.val, fmtTip: mfd.tip, hl: true }); }), withFlow ? '' : 'full');
   if (withFlow) out += flowCard();
   return out + '</div>';
 }
 function flowCard() {
-  var inc = series('IHL', 'divInc'), dec = series('IHL', 'div'), mf = moneyFmts('GBP', inc.concat(dec));
-  return card('IHL Dividend Flow', 'Dividend income received vs dividends declared', mf.label, chart('reFlow', function (W) { return barChart(W, { series: [{ name: 'Dividend income received', color: C.green, vals: inc }, { name: 'Dividends declared', color: C.orange, vals: dec }], fmtAxis: mf.axis, fmtVal: mf.val, fmtTip: mf.tip, aria: 'IHL dividend flow' }); }) + legend([{ n: 'Dividend income received', c: C.green }, { n: 'Dividends declared', c: C.orange }]));
+  var inc = series('HOLD', 'divInc'), dec = series('HOLD', 'div'), mf = moneyFmts('GBP', inc.concat(dec));
+  return card(ent('HOLD').name + ' Dividend Flow', 'Dividend income received vs dividends declared', mf.label, chart('reFlow', function (W) { return barChart(W, { series: [{ name: 'Dividend income received', color: C.green, vals: inc }, { name: 'Dividends declared', color: C.orange, vals: dec }], fmtAxis: mf.axis, fmtVal: mf.val, fmtTip: mf.tip, aria: 'Holding company dividend flow' }); }) + legend([{ n: 'Dividend income received', c: C.green }, { n: 'Dividends declared', c: C.orange }]));
 }
 V.dividends = function () {
   var e = S.ent, h = '<div class="filters">' + entityPill('View', true) + yearPill('As at') + '</div>';
-  if (e === 'IHL') return h + reSection('IHL', 'IHL (Corporate)', true);
+  if (e === 'HOLD') return h + reSection('HOLD', ent('HOLD').name, true);
   if (e !== 'GRP') return h + reSection(e, ent(e).name, false);
   h += reSection(e, 'Group', false);
-  var ik = K('IHL', S.year);
-  h += '<div class="sec" style="color:' + C.orange + '">IHL (Corporate)</div><div class="kpis k4">' + kpi('Closing retained earnings', money(ik.re, 'GBP'), kd('IHL', 're', 'money'), C.orange) + kpi('Annual profit', money(ik.profit, 'GBP'), kd('IHL', 'profit', 'money'), C.purple) +
-    kpi('Dividend income', money(ik.divInc, 'GBP'), kd('IHL', 'divInc', 'money'), C.green) + kpi('Dividends declared', money(ik.div, 'GBP'), kd('IHL', 'div', 'money'), C.orange) + '</div><div class="dg">' + flowCard().replace('class="card "', 'class="card full"') + '</div>';
+  var ik = K('HOLD', S.year);
+  h += '<div class="sec" style="color:' + C.orange + '">' + esc(ent('HOLD').name) + '</div><div class="kpis k4">' + kpi('Closing retained earnings', money(ik.re, 'GBP'), kd('HOLD', 're', 'money'), C.orange) + kpi('Annual profit', money(ik.profit, 'GBP'), kd('HOLD', 'profit', 'money'), C.purple) +
+    kpi('Dividend income', money(ik.divInc, 'GBP'), kd('HOLD', 'divInc', 'money'), C.green) + kpi('Dividends declared', money(ik.div, 'GBP'), kd('HOLD', 'div', 'money'), C.orange) + '</div><div class="dg">' + flowCard().replace('class="card "', 'class="card full"') + '</div>';
   return h;
 };
 V.financials = function () {
@@ -404,7 +408,7 @@ V.financials = function () {
   }
   var ser = { wip: series(e, 'wip'), ar: series(e, 'ar'), dso: series(e, 'dso'), dio: series(e, 'dio'), dpo: series(e, 'dpo'), ccc: series(e, 'ccc') };
   var df = function (v) { return Math.round(v) + 'd'; };
-  var bd = (isNum(k.dso) && isNum(k.dio) && isNum(k.dpo)) ? chart('fCcc', function (W) { return hWaterfall(W, { fmt: function (v) { return Math.round(v) + ' days'; }, items: [{ l: 'DSO', v: k.dso, k: 'd' }, { l: 'DIO', v: k.dio, k: 'd' }, { l: 'DPO', v: -k.dpo, k: 'd' }, { l: 'Cash conversion cycle', v: k.ccc, k: 't', c: C.purple }] }); })
+  var bd = (isNum(k.dso) && isNum(k.dio) && isNum(k.dpo)) ? chart('fCcc', function (W) { return hWaterfall(W, { fmt: function (v) { return Math.round(v) + ' days'; }, short: function (v) { return Math.round(v) + 'd'; }, h: 220, aria: 'Cash conversion cycle', items: [{ l: 'DSO', v: k.dso, k: 'd' }, { l: 'DIO', v: k.dio, k: 'd' }, { l: 'DPO', v: -k.dpo, k: 'd' }, { l: 'CCC', v: k.ccc, k: 't', c: C.purple }] }); })
     : '<div class="empty">Not available for ' + fy(y) + '</div>';
   return h + '<div class="kpis k6">' + kpi('WIP days', dd(k.wip), kd(e, 'wip', 'days'), C.blue) + kpi('AR days', dd(k.ar), kd(e, 'ar', 'days'), C.blue) + kpi('DSO', dd(k.dso), kd(e, 'dso', 'days'), C.purple) +
     kpi('DIO', dd(k.dio), kd(e, 'dio', 'days'), C.orange) + kpi('DPO', dd(k.dpo), kd(e, 'dpo', 'days'), C.green) + kpi('Cash conversion cycle', dd(k.ccc), kd(e, 'ccc', 'days'), C.purple) + '</div>' +
@@ -431,7 +435,7 @@ V.account = function () {
     kpi('Opening balance', MA(r.opening), { t: (r.opening ? (r.opening > 0 ? 'Due to you' : 'Due from you') + ' \u00b7 ' : '') + '1 Jan ' + y, c: r.opening < 0 ? 'owe-from' : '' }, '#8fa3ab') + kpi('Dividends credited', M(r.dividends), { t: fy(y), c: '' }, C.orange) + kpi('Payments received', M(r.payments), { t: fy(y), c: '' }, C.red) +
     kpi('Contributions received', M(r.contributions), { t: fy(y), c: '' }, C.green) + kpi('Other net movements', M(r.other), { t: fy(y), c: '' }, C.grey) + kpi('Closing balance', MA(r.closing), { t: (r.closing ? (r.closing > 0 ? 'Due to you' : 'Due from you') + ' \u00b7 ' : '') + '31 Dec ' + y, c: r.closing < 0 ? 'owe-from' : '' }, C.navy) + kpi('Cumulative dividends', M(cum), { t: 'Since FY2021', c: '' }, C.orange) + '</div>' +
     '<div class="dg">' + card('Account Balance Trend', 'Year-end balance \u00b7 FY2021\u2013FY2025', mf.label, chart('aBal', function (W) { return barChart(W, { series: [{ name: 'Closing balance', color: C.navy, hlColor: C.blue, negColor: '#b26a00', vals: bal }], fmtAxis: mf.axis, fmtVal: mf.val, fmtTip: balTip, hl: true }); }) + legend([{ n: 'Due to you (above zero)', c: C.navy }, { n: 'Due from you (below zero)', c: '#b26a00' }])) +
-    card('Account Reconciliation', fy(y) + ' \u00b7 + due to you, \u2212 due from you', cur === 'GBP' ? '£' : cur, chart('aWf', function (W) { return hWaterfall(W, { fmt: M, items: [{ l: 'Opening balance', v: r.opening, k: 't', c: '#8fa3ab' }, { l: 'Dividends credited', v: r.dividends, k: 'd' }, { l: 'Payments received', v: r.payments, k: 'd' }, { l: 'Contributions', v: r.contributions, k: 'd' }, { l: 'Other movements', v: r.other, k: 'd' }, { l: 'Closing balance', v: r.closing, k: 't', c: C.navy }] }); })) +
+    card('Account Reconciliation', fy(y) + ' \u00b7 + due to you, \u2212 due from you', cur === 'GBP' ? '£' : cur, chart('aWf', function (W) { return hWaterfall(W, { fmt: M, short: function (v) { return shortAmt(v / 1000); }, aria: 'Account reconciliation', items: [{ l: 'Opening balance', v: r.opening, k: 't', c: '#8fa3ab' }, { l: 'Dividends credited', v: r.dividends, k: 'd' }, { l: 'Payments received', v: r.payments, k: 'd' }, { l: 'Contributions', ln: ['Contri-', 'butions'], v: r.contributions, k: 'd' }, { l: 'Other movements', v: r.other, k: 'd' }, { l: 'Closing balance', v: r.closing, k: 't', c: C.navy }] }); })) +
     '<section class="card full"><div class="ch"><div><div class="ct">Transaction History</div><div class="cs">' + tx.length + ' transaction' + (tx.length === 1 ? '' : 's') + '</div></div><button type="button" class="btn ghost" data-act="statement">' + icon('download') + 'Statement</button></div>' +
     '<div class="chips" role="group" aria-label="Transaction type">' + Object.keys(types).map(function (k2) { return '<button type="button" data-tx="' + k2 + '" class="' + (S.txType === k2 ? 'on' : '') + '">' + types[k2] + '</button>'; }).join('') + '</div>' +
     '<div class="filters" style="grid-template-columns:minmax(0,1fr)">' + pill('txy', 'Transaction period', S.txYear === 'all' ? 'All periods' : (S.txYear === '2026' ? '2026 to date' : fy(S.txYear)), [['all', 'All periods', S.txYear === 'all']].concat(ylist.slice().reverse().map(function (yy) { return [yy, yy === '2026' ? '2026 to date' : fy(yy), yy === S.txYear]; }))) + '</div>' +
@@ -490,7 +494,7 @@ function filterSheet() {
 function notifySheet() {
   var m = S.d.meta;
   openSheet('<h2 id="sheetTitle">Notifications<button type="button" class="x" data-act="close" aria-label="Close">' + icon('close') + '</button></h2>' +
-    '<div class="nt">' + icon('layers') + '<div><b>' + fy(m.latestYear) + ' annual accounts available</b><span>Group, UAE, Egypt, UK and IHL (Corporate)</span></div></div>' +
+    '<div class="nt">' + icon('layers') + '<div><b>' + fy(m.latestYear) + ' annual accounts available</b><span>' + esc(S.d.entities.map(function (x) { return x.name; }).join(', ')) + '</span></div></div>' +
     '<div class="nt">' + icon('refresh') + '<div><b>Data refreshed</b><span>' + esc(ts(m.refreshedAt)) + '</span></div></div>' +
     '<div class="nt">' + icon('info') + '<div><b>Synthetic test data</b><span>All figures and accounts in this build are fictional. App version ' + VERSION + '.</span></div></div>');
 }
